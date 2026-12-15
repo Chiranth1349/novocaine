@@ -157,6 +157,10 @@ ENV/
 env.bak/
 venv.bak/
 
+# Novocaine runtime analytics data and trained artifacts
+Backend/data/*.csv
+Backend/models/analytics/
+
 # Spyder project settings
 .spyderproject
 .spyproject
@@ -253,3 +257,22 @@ structure.txt
 
 Backend/src/midas_test.py
 Backend/tests/object.py
+
+# Root development dependencies and local helper notes
+/node_modules/
+/activate.txt
+
+# Unrelated/generated document artifact
+/*.pdf
+
+# UAV dataset stays available locally for retraining, but bulk data and
+# generated training artifacts do not belong in ordinary Git history.
+/Backend/experimental_training/dataset/train/images/
+/Backend/experimental_training/dataset/train/labels/
+/Backend/experimental_training/dataset/valid/images/
+/Backend/experimental_training/dataset/valid/labels/
+/Backend/experimental_training/dataset/test/images/
+/Backend/experimental_training/dataset/test/labels/
+/Backend/experimental_training/dataset/*/labels.cache
+/Backend/experimental_training/runs/
+/Backend/experimental_training/models/

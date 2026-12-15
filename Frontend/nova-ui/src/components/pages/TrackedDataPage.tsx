@@ -1,218 +1,29 @@
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { Download, Database, TrendingUp } from 'lucide-react';
-import { format } from 'date-fns';
-import Header from '@/components/Header';
-import Sidebar from '@/components/Sidebar';
-import Footer from '@/components/Footer';
-import { api } from '@/lib/api';
+import { Download, Search } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import AppShell from '@/components/AppShell';
+import { api, type HistoryRecord } from '@/api';
 
-type TrackedDataLogs = {
-  _id: string;
-  label?: string;
-  confidence?: number;
-  x?: number;
-  y?: number;
-  z?: number;
-  timestamp?: string;
-};
+const available = (value: string) => value !== '' && Number.isFinite(Number(value));
+const centre = (row: HistoryRecord) => available(row.center_x_px) && available(row.center_y_px) ? `X ${row.center_x_px} px, Y ${row.center_y_px} px` : 'Unavailable';
+const box = (row: HistoryRecord) => available(row.bbox_x1_px) && available(row.bbox_y1_px) && available(row.bbox_x2_px) && available(row.bbox_y2_px) ? `X1 ${row.bbox_x1_px} px, Y1 ${row.bbox_y1_px} px, X2 ${row.bbox_x2_px} px, Y2 ${row.bbox_y2_px} px` : 'Unavailable';
 
 export default function TrackedDataPage() {
-  const [trackedData, setTrackedData] = useState<TrackedDataLogs[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    loadTrackedData();
-  }, []);
-
-  const loadTrackedData = async () => {
-    setIsLoading(true);
-    try {
-      const data = await api.getTrackedData();
-      setTrackedData(data);
-    } catch (e) {
-      console.error('Failed to load tracked data', e);
-    } finally {
-      setIsLoading(false);
-    }
+  const [rows, setRows] = useState<HistoryRecord[]>([]);
+  const [total, setTotal] = useState(0);
+  const [query, setQuery] = useState('');
+  useEffect(() => { api.getHistory(500).then(data => { setRows(data.records); setTotal(data.total); }).catch(() => setRows([])); }, []);
+  const filtered = useMemo(() => rows.filter(row => row.object_class.toLowerCase().includes(query.toLowerCase())), [rows, query]);
+  const exportCsv = () => {
+    const header: Array<keyof HistoryRecord> = ['timestamp','detection_id','object_class','confidence','tracking_id','center_x_px','center_y_px','bbox_x1_px','bbox_y1_px','bbox_x2_px','bbox_y2_px','frame_width_px','frame_height_px','coordinate_units','coordinate_origin','relative_inverse_depth','depth_reliability','fps','session_id'];
+    const body = [header.join(','), ...filtered.map(row => header.map(key => row[key] ?? '').join(','))].join('\n');
+    const url = URL.createObjectURL(new Blob([body], { type: 'text/csv' }));
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'novocaine-detections.csv'; anchor.click(); URL.revokeObjectURL(url);
   };
-
-  const avgConfidence = trackedData.length > 0
-    ? (trackedData.reduce((sum, item) => sum + (item.confidence || 0), 0) / trackedData.length).toFixed(1)
-    : '0.0';
-
-  const avgDuration = '0.0';
-
-  const classifications = trackedData.reduce((acc, item) => {
-    const classification = item.label || 'Unknown';
-    acc[classification] = (acc[classification] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
-
-  return (
-    <div className="min-h-screen bg-background text-foreground font-paragraph">
-      <Header />
-      <div className="flex">
-        <Sidebar />
-        <main className="flex-1 ml-20 p-8">
-          <div className="max-w-[120rem] mx-auto min-h-[600px]">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-            >
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-3xl font-heading text-primary">Tracked Data Analytics</h2>
-                <button className="bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-primary/90 transition-all flex items-center gap-2 font-heading">
-                  <Download className="w-4 h-4" />
-                  Export Data
-                </button>
-              </div>
-
-              {/* Summary Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.1 }}
-                  className="bg-[#10151c] rounded-lg p-4 border border-thin-separator"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-foreground/60 font-heading uppercase">Total Logs</span>
-                    <Database className="w-4 h-4 text-primary" />
-                  </div>
-                  <div className="text-2xl font-heading text-primary">{trackedData.length}</div>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.2 }}
-                  className="bg-[#10151c] rounded-lg p-4 border border-thin-separator"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-foreground/60 font-heading uppercase">Avg Confidence</span>
-                    <TrendingUp className="w-4 h-4 text-secondary" />
-                  </div>
-                  <div className="text-2xl font-heading text-secondary">{avgConfidence}%</div>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.3 }}
-                  className="bg-[#10151c] rounded-lg p-4 border border-thin-separator"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-foreground/60 font-heading uppercase">Avg Duration</span>
-                    <TrendingUp className="w-4 h-4 text-primary" />
-                  </div>
-                  <div className="text-2xl font-heading text-primary">{avgDuration}s</div>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.4 }}
-                  className="bg-[#10151c] rounded-lg p-4 border border-thin-separator"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-foreground/60 font-heading uppercase">Classifications</span>
-                    <Database className="w-4 h-4 text-secondary" />
-                  </div>
-                  <div className="text-2xl font-heading text-secondary">{Object.keys(classifications).length}</div>
-                </motion.div>
-              </div>
-
-              {/* Classification Breakdown */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.5 }}
-                className="bg-[#10151c] rounded-lg p-6 border border-thin-separator mb-6"
-              >
-                <h3 className="text-lg font-heading text-primary mb-4">Object Classification Summary</h3>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  {Object.entries(classifications).map(([classification, count]) => (
-                    <div key={classification} className="bg-background rounded-lg p-3 border border-thin-separator">
-                      <div className="text-xs text-foreground/60 mb-1">{classification}</div>
-                      <div className="text-xl font-heading text-primary">{count}</div>
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-
-              {/* Data Table */}
-              {isLoading ? null : trackedData.length > 0 ? (
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: 0.6 }}
-                  className="bg-[#10151c] rounded-lg border border-thin-separator overflow-hidden"
-                >
-                  <div className="p-4 border-b border-thin-separator">
-                    <h3 className="text-lg font-heading text-primary">Coordinate Data Logs</h3>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full">
-                      <thead className="bg-background">
-                        <tr>
-                          <th className="px-4 py-3 text-left text-xs font-heading text-foreground/60 uppercase">Timestamp</th>
-                          <th className="px-4 py-3 text-left text-xs font-heading text-foreground/60 uppercase">X</th>
-                          <th className="px-4 py-3 text-left text-xs font-heading text-foreground/60 uppercase">Y</th>
-                          <th className="px-4 py-3 text-left text-xs font-heading text-foreground/60 uppercase">Z</th>
-                          <th className="px-4 py-3 text-left text-xs font-heading text-foreground/60 uppercase">Confidence</th>
-                          <th className="px-4 py-3 text-left text-xs font-heading text-foreground/60 uppercase">Duration</th>
-                          <th className="px-4 py-3 text-left text-xs font-heading text-foreground/60 uppercase">Classification</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {trackedData.map((item, index) => (
-                          <motion.tr
-                            key={item._id || index}
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ duration: 0.2, delay: index * 0.02 }}
-                            className="border-t border-thin-separator hover:bg-background/50 transition-colors"
-                          >
-                            <td className="px-4 py-3 text-sm text-foreground/80">
-                              {item.timestamp ? format(new Date(item.timestamp), 'MMM dd, HH:mm:ss') : 'N/A'}
-                            </td>
-                            <td className="px-4 py-3 text-sm font-mono text-primary">
-                              {item.x?.toFixed(2) ?? '0.00'}
-                            </td>
-                            <td className="px-4 py-3 text-sm font-mono text-primary">
-                              {item.y?.toFixed(2) ?? '0.00'}
-                            </td>
-                            <td className="px-4 py-3 text-sm font-mono text-primary">
-                              {item.z?.toFixed(2) ?? '0.00'}
-                            </td>
-                            <td className="px-4 py-3 text-sm text-secondary">
-                              {item.confidence ? `${item.confidence}%` : 'N/A'}
-                            </td>
-                            <td className="px-4 py-3 text-sm text-foreground/80">
-                              N/A
-                            </td>
-                            <td className="px-4 py-3 text-sm text-foreground/80">
-                              {item.label ?? 'Unknown'}
-                            </td>
-                          </motion.tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </motion.div>
-              ) : (
-                <div className="text-center py-20">
-                  <Database className="w-16 h-16 text-foreground/20 mx-auto mb-4" />
-                  <p className="text-foreground/60 font-heading">No tracked data available</p>
-                </div>
-              )}
-            </motion.div>
-          </div>
-        </main>
-      </div>
-      <Footer />
-    </div>
-  );
+  return <AppShell title="Tracked data" eyebrow="Intelligence / Persistent dataset" actions={<button className="button primary" onClick={exportCsv}><Download size={15}/>Export CSV</button>}>
+    <section className="panel table-panel"><div className="table-tools"><div><span className="section-kicker">Detection dataset</span><h2>Showing {filtered.length} of {total} records</h2></div><label className="search-box"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search object class"/></label></div>
+      <div className="table-wrap"><table><thead><tr><th>Object</th><th>Confidence</th><th>Tracking ID</th><th>Centre (pixels)</th><th>Bounding box (pixels)</th><th>Source frame</th><th>Relative inverse depth</th><th>Reliability</th><th>FPS</th><th>Timestamp</th></tr></thead>
+        <tbody>{filtered.map(row => <tr key={row.detection_id}><td><strong>{row.object_class}</strong></td><td><span className="confidence">{Number(row.confidence).toFixed(1)}%</span></td><td>{row.tracking_id || 'Unavailable'}</td><td>{centre(row)}</td><td>{box(row)}</td><td>{available(row.frame_width_px) && available(row.frame_height_px) ? `${row.frame_width_px} × ${row.frame_height_px} px` : 'Unavailable'}</td><td>{row.relative_inverse_depth || 'Unavailable'} <small>(unitless)</small></td><td>{row.depth_reliability ? `${(Number(row.depth_reliability) * 100).toFixed(0)}%` : 'Unavailable'}</td><td>{row.fps || 'Unavailable'}</td><td>{new Date(row.timestamp).toLocaleString()}</td></tr>)}</tbody>
+      </table>{!filtered.length && <div className="empty-table">No persisted detection records yet.</div>}</div>
+    </section>
+  </AppShell>;
 }

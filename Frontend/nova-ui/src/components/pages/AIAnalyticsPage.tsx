@@ -1,267 +1,38 @@
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { Brain, TrendingUp, AlertTriangle, CheckCircle, Lightbulb, Zap } from 'lucide-react';
-import Header from '@/components/Header';
-import Sidebar from '@/components/Sidebar';
-import Footer from '@/components/Footer';
-import { format } from 'date-fns';
+import { Activity, BarChart3, BrainCircuit, Boxes, RefreshCw, Sigma } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import AppShell from '@/components/AppShell';
+import { api, type AdvancedResult, type AnalyticsSummary, type ClusterResult, type Experiment } from '@/api';
 
-type AIRecommendations = {
-  _id: string;
-  priority?: string;
-  category?: string;
-  recommendationText?: string;
-  relatedMetrics?: string;
-  generatedAt?: string;
-};
+const numericFeatures=['confidence','x','y','relative_inverse_depth','depth_reliability','fps'];
+const algorithms=['linear_regression','decision_tree','random_forest','knn','svm','adaboost','bagging','gradient_boosting'];
+const classificationAlgorithms=['decision_tree','random_forest','knn','naive_bayes','svm','logistic_regression','adaboost','bagging','gradient_boosting'];
+const emptySummary:AnalyticsSummary={total:0,current_session:0,latest_timestamp:null,class_distribution:{},statistics:{},confidence_histogram:[],fps_trend:[],frequency:[],correlation:{columns:[],values:[]},covariance:{columns:[],values:[]}};
 
-export default function AIAnalyticsPage() {
-  const [recommendations, setRecommendations] = useState<AIRecommendations[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+function Metric({label,value}:{label:string;value:string|number}){return <article className="metric-card analytics-metric"><div><span>{label}</span><strong>{value}</strong></div></article>}
+function Histogram({data}:{data:AnalyticsSummary['confidence_histogram']}){const max=Math.max(1,...data.map(item=>item.count));return <div className="histogram" aria-label="Confidence histogram">{data.map((item,index)=><div key={index} title={`${item.start.toFixed(1)}-${item.end.toFixed(1)}: ${item.count}`}><i style={{height:`${item.count/max*100}%`}}/><span>{item.start.toFixed(0)}</span></div>)}</div>}
+function Trend({data}:{data:Array<{time:string;value:number}>}){if(data.length<2)return <div className="chart-empty">Not enough time-series data.</div>;const width=600,height=180,min=Math.min(...data.map(d=>d.value)),max=Math.max(...data.map(d=>d.value));const points=data.map((d,i)=>`${i/(data.length-1)*width},${height-(d.value-min)/Math.max(1,max-min)*height}`).join(' ');return <svg className="trend-chart" viewBox={`0 0 ${width} ${height}`} role="img"><polyline points={points}/></svg>}
+function Heatmap({matrix}:{matrix:AnalyticsSummary['correlation']}){return <div className="heatmap" style={{gridTemplateColumns:`90px repeat(${matrix.columns.length},1fr)`}}><span/>{matrix.columns.map(c=><b key={c}>{c}</b>)}{matrix.columns.map((row,r)=><div className="heatmap-row" key={row} style={{display:'contents'}}><b>{row}</b>{matrix.values[r].map((value,c)=><span key={c} title={`${row} / ${matrix.columns[c]}: ${value?.toFixed(3)??'n/a'}`} style={{background:value==null?'transparent':`rgba(${value>=0?'86,214,214':'232,120,130'},${Math.max(.08,Math.abs(value))})`}}>{value?.toFixed(2)??'-'}</span>)}</div>)}</div>}
 
-  useEffect(() => {
-    loadRecommendations();
-  }, []);
-
-  const loadRecommendations = () => {
-    setIsLoading(true);
-
-    // Mock AI recommendations — replace with real API call when backend endpoint is ready
-    const mockRecommendations: AIRecommendations[] = [
-      {
-        _id: '1',
-        priority: 'High',
-        category: 'Detection',
-        recommendationText: 'Detection confidence dropped below 80% in low-light conditions. Consider switching to thermal imaging mode.',
-        relatedMetrics: 'confidence: 74%, lux: 12',
-        generatedAt: new Date().toISOString(),
-      },
-      {
-        _id: '2',
-        priority: 'High',
-        category: 'Detection',
-        recommendationText: 'Multiple overlapping bounding boxes detected. NMS threshold may need tuning.',
-        relatedMetrics: 'iou: 0.68, detections: 14',
-        generatedAt: new Date(Date.now() - 1800000).toISOString(),
-      },
-      {
-        _id: '3',
-        priority: 'Medium',
-        category: 'Performance',
-        recommendationText: 'GPU utilization has been above 90% for the past 30 minutes. Reduce model resolution to improve throughput.',
-        relatedMetrics: 'gpu_usage: 93%, fps: 18',
-        generatedAt: new Date(Date.now() - 3600000).toISOString(),
-      },
-      {
-        _id: '4',
-        priority: 'Medium',
-        category: 'Performance',
-        recommendationText: 'Inference latency averaging 31ms. YOLOv8-Nano may be more appropriate for real-time tracking.',
-        relatedMetrics: 'avg_inference: 31ms, target: 20ms',
-        generatedAt: new Date(Date.now() - 5400000).toISOString(),
-      },
-      {
-        _id: '5',
-        priority: 'Low',
-        category: 'Tracking',
-        recommendationText: 'Target lock lost 3 times in the last session due to fast lateral movement. Increase Kalman filter aggressiveness.',
-        relatedMetrics: 'lock_failures: 3, session_duration: 12min',
-        generatedAt: new Date(Date.now() - 7200000).toISOString(),
-      },
-      {
-        _id: '6',
-        priority: 'Low',
-        category: 'Tracking',
-        recommendationText: 'Trajectory prediction accuracy is at 88%. Additional training data for aerial vehicle classes recommended.',
-        relatedMetrics: 'pred_accuracy: 88%, class: UAV',
-        generatedAt: new Date(Date.now() - 9000000).toISOString(),
-      },
-    ];
-
-    setRecommendations(mockRecommendations);
-    setIsLoading(false);
-  };
-
-  const getPriorityIcon = (priority?: string) => {
-    switch (priority?.toLowerCase()) {
-      case 'high':
-        return <AlertTriangle className="w-5 h-5 text-destructive" />;
-      case 'medium':
-        return <Zap className="w-5 h-5 text-secondary" />;
-      case 'low':
-        return <CheckCircle className="w-5 h-5 text-primary" />;
-      default:
-        return <Lightbulb className="w-5 h-5 text-foreground/60" />;
-    }
-  };
-
-  const getPriorityColor = (priority?: string) => {
-    switch (priority?.toLowerCase()) {
-      case 'high':
-        return 'border-destructive bg-destructive/5';
-      case 'medium':
-        return 'border-secondary bg-secondary/5';
-      case 'low':
-        return 'border-primary bg-primary/5';
-      default:
-        return 'border-thin-separator bg-[#10151c]';
-    }
-  };
-
-  const categorizedRecommendations = recommendations.reduce((acc, rec) => {
-    const category = rec.category || 'General';
-    if (!acc[category]) acc[category] = [];
-    acc[category].push(rec);
-    return acc;
-  }, {} as Record<string, AIRecommendations[]>);
-
-  return (
-    <div className="min-h-screen bg-background text-foreground font-paragraph">
-      <Header />
-      <div className="flex">
-        <Sidebar />
-        <main className="flex-1 ml-20 p-8">
-          <div className="max-w-[120rem] mx-auto min-h-[600px]">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-            >
-              <div className="flex items-center gap-3 mb-6">
-                <Brain className="w-8 h-8 text-primary" />
-                <h2 className="text-3xl font-heading text-primary">AI Analytics & Recommendations</h2>
-              </div>
-
-              {/* Summary Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.1 }}
-                  className="bg-[#10151c] rounded-lg p-4 border border-thin-separator"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-foreground/60 font-heading uppercase">Total Insights</span>
-                    <Brain className="w-4 h-4 text-primary" />
-                  </div>
-                  <div className="text-2xl font-heading text-primary">{recommendations.length}</div>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.2 }}
-                  className="bg-[#10151c] rounded-lg p-4 border border-thin-separator"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-foreground/60 font-heading uppercase">High Priority</span>
-                    <AlertTriangle className="w-4 h-4 text-destructive" />
-                  </div>
-                  <div className="text-2xl font-heading text-destructive">
-                    {recommendations.filter(r => r.priority?.toLowerCase() === 'high').length}
-                  </div>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.3 }}
-                  className="bg-[#10151c] rounded-lg p-4 border border-thin-separator"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-foreground/60 font-heading uppercase">Categories</span>
-                    <TrendingUp className="w-4 h-4 text-secondary" />
-                  </div>
-                  <div className="text-2xl font-heading text-secondary">{Object.keys(categorizedRecommendations).length}</div>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.4 }}
-                  className="bg-[#10151c] rounded-lg p-4 border border-thin-separator"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-foreground/60 font-heading uppercase">AI Status</span>
-                    <CheckCircle className="w-4 h-4 text-primary" />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 bg-primary rounded-full animate-pulse" />
-                    <span className="text-sm font-heading text-primary">Active</span>
-                  </div>
-                </motion.div>
-              </div>
-
-              {/* Recommendations by Category */}
-              {isLoading ? null : recommendations.length > 0 ? (
-                <div className="space-y-6">
-                  {Object.entries(categorizedRecommendations).map(([category, recs], categoryIndex) => (
-                    <motion.div
-                      key={category}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.5, delay: categoryIndex * 0.1 }}
-                    >
-                      <h3 className="text-lg font-heading text-primary mb-3 flex items-center gap-2">
-                        <TrendingUp className="w-5 h-5" />
-                        {category}
-                      </h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {recs.map((rec, index) => (
-                          <motion.div
-                            key={rec._id}
-                            initial={{ opacity: 0, x: -20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ duration: 0.3, delay: index * 0.05 }}
-                            className={`rounded-lg p-4 border ${getPriorityColor(rec.priority)}`}
-                          >
-                            <div className="flex items-start gap-3">
-                              <div className="mt-1">
-                                {getPriorityIcon(rec.priority)}
-                              </div>
-                              <div className="flex-1">
-                                <div className="flex items-center justify-between mb-2">
-                                  <span className={`text-xs font-heading uppercase ${
-                                    rec.priority?.toLowerCase() === 'high' ? 'text-destructive' :
-                                    rec.priority?.toLowerCase() === 'medium' ? 'text-secondary' :
-                                    'text-primary'
-                                  }`}>
-                                    {rec.priority || 'Normal'} Priority
-                                  </span>
-                                  {rec.generatedAt && (
-                                    <span className="text-xs text-foreground/60">
-                                      {format(new Date(rec.generatedAt), 'MMM dd, HH:mm')}
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-sm text-foreground mb-2">
-                                  {rec.recommendationText || 'No recommendation text available'}
-                                </p>
-                                {rec.relatedMetrics && (
-                                  <div className="text-xs text-foreground/60 font-mono">
-                                    Metrics: {rec.relatedMetrics}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </motion.div>
-                        ))}
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-20">
-                  <Brain className="w-16 h-16 text-foreground/20 mx-auto mb-4" />
-                  <p className="text-foreground/60 font-heading">No AI recommendations available</p>
-                  <p className="text-sm text-foreground/40 mt-2">The AI system is analyzing data and will provide insights soon</p>
-                </div>
-              )}
-            </motion.div>
-          </div>
-        </main>
-      </div>
-      <Footer />
-    </div>
-  );
+export default function AIAnalyticsPage(){
+  const [tab,setTab]=useState('statistics'); const [summary,setSummary]=useState(emptySummary); const [advanced,setAdvanced]=useState<AdvancedResult|null>(null); const [experiments,setExperiments]=useState<Experiment[]>([]); const [cluster,setCluster]=useState<ClusterResult|null>(null); const [loading,setLoading]=useState(true); const [error,setError]=useState(''); const [refreshed,setRefreshed]=useState<Date|null>(null);
+  const [features,setFeatures]=useState(['fps','depth_reliability']); const [target,setTarget]=useState('confidence'); const [task,setTask]=useState('regression'); const [algorithm,setAlgorithm]=useState('linear_regression'); const [training,setTraining]=useState(false); const [clusters,setClusters]=useState(3); const [clusterMethod,setClusterMethod]=useState('kmeans');
+  const refresh=useCallback(async()=>{try{const [next,history]=await Promise.all([api.getAnalyticsSummary(),api.getExperiments()]);setSummary(next);setExperiments(history);setRefreshed(new Date());setError('');}catch{setError('Analytics backend unavailable. No data has been fabricated.');}finally{setLoading(false)}},[]);
+  useEffect(()=>{const initial=window.setTimeout(refresh,0);const timer=window.setInterval(refresh,5000);return()=>{window.clearTimeout(initial);window.clearInterval(timer)}},[refresh]);
+  useEffect(()=>{if(tab==='advanced'&&!advanced)api.getAdvancedAnalysis().then(setAdvanced).catch(()=>setError('Advanced analysis could not be loaded.'))},[tab,advanced]);
+  const average=summary.statistics.confidence?.mean;
+  const toggleFeature=(feature:string)=>setFeatures(current=>current.includes(feature)?current.filter(item=>item!==feature):[...current,feature]);
+  const train=async()=>{setTraining(true);setError('');try{const result=await api.trainModel({task,features,target:task==='classification'?'object_class':target,algorithm,test_size:.2,random_state:42});setExperiments(current=>[result,...current]);}catch(exc){setError(exc instanceof Error?exc.message:'Training failed');}finally{setTraining(false)}};
+  const runCluster=async()=>{setError('');try{setCluster(await api.runClustering({features:features.length>=2?features:['confidence','fps'],clusters,method:clusterMethod}));}catch(exc){setError(exc instanceof Error?exc.message:'Clustering failed')}};
+  const tabs=[['statistics','Statistical analysis',BarChart3],['machine-learning','Machine learning',BrainCircuit],['clustering','Clustering',Boxes],['advanced','Advanced analysis',Sigma]] as const;
+  return <AppShell title="Data science workspace" eyebrow="AI analytics / Historical + live data" actions={<button className="icon-button" onClick={refresh} aria-label="Refresh"><RefreshCw size={16}/></button>}>
+    <section className="dataset-strip"><div><span>Historical records</span><strong>{summary.total}</strong></div><div><span>Current session</span><strong>{summary.current_session}</strong></div><div><span>Latest detection</span><strong>{summary.latest_timestamp?new Date(summary.latest_timestamp).toLocaleString():'No records'}</strong></div><div><span>Dataset refresh</span><strong>{refreshed?refreshed.toLocaleTimeString():'Waiting'}</strong></div></section>
+    <div className="analytics-tabs" role="tablist">{tabs.map(([id,label,Icon])=><button key={id} className={tab===id?'active':''} onClick={()=>setTab(id)}><Icon size={16}/>{label}</button>)}</div>
+    {error&&<div className="notice warning">{error}</div>}{loading?<div className="panel analytics-loading">Loading real detection records...</div>:summary.total===0?<div className="panel empty-state tall"><Activity size={32}/><strong>No persisted detections</strong><span>Analytics will populate after the backend records actual detection events.</span></div>:
+    <>
+      {tab==='statistics'&&<div className="analytics-workspace"><section className="metric-grid three"><Metric label="Total detections" value={summary.total}/><Metric label="Average confidence" value={average==null?'-':`${average.toFixed(2)}%`}/><Metric label="Confidence std. deviation" value={summary.statistics.confidence?.std_dev?.toFixed(3)??'-'}/></section><div className="analytics-chart-grid"><article className="panel chart-panel"><div className="panel-header"><div><span className="section-kicker">Distribution</span><h2>Confidence histogram</h2></div></div><Histogram data={summary.confidence_histogram}/></article><article className="panel chart-panel"><div className="panel-header"><div><span className="section-kicker">Performance</span><h2>FPS trend by minute</h2></div></div><Trend data={summary.fps_trend}/></article><article className="panel chart-panel wide"><div className="panel-header"><div><span className="section-kicker">Relationships</span><h2>Pearson correlation</h2></div></div><Heatmap matrix={summary.correlation}/></article><article className="panel"><div className="panel-header"><div><span className="section-kicker">Observed labels</span><h2>Object classes</h2></div></div><div className="class-bars">{Object.entries(summary.class_distribution).map(([name,count])=><div key={name}><span>{name}</span><i style={{width:`${count/summary.total*100}%`}}/><strong>{count}</strong></div>)}</div></article></div></div>}
+      {tab==='machine-learning'&&<div className="ml-layout"><section className="panel experiment-form"><div className="panel-header"><div><span className="section-kicker">Reproducible experiment</span><h2>Train model</h2></div></div><p className="analysis-note">Classification uses only genuine object-class labels and requires at least two observed classes. Synthetic labels are never created.</p><label className="field"><span>Task</span><select value={task} onChange={e=>{const value=e.target.value;setTask(value);setAlgorithm(value==='classification'?'decision_tree':'linear_regression')}}><option value="regression">Regression</option><option value="classification">Object-class classification</option></select></label><label className="field"><span>Input features</span><div className="feature-picker">{numericFeatures.filter(f=>task==='classification'||f!==target).map(feature=><button key={feature} className={features.includes(feature)?'active':''} onClick={()=>toggleFeature(feature)}>{feature}</button>)}</div></label>{task==='regression'?<label className="field"><span>Target measurement</span><select value={target} onChange={e=>{setTarget(e.target.value);setFeatures(current=>current.filter(f=>f!==e.target.value))}}>{numericFeatures.map(feature=><option key={feature}>{feature}</option>)}</select></label>:<div className="field"><span>Target variable <b>object_class</b></span></div>}<label className="field"><span>Algorithm</span><select value={algorithm} onChange={e=>setAlgorithm(e.target.value)}>{(task==='classification'?classificationAlgorithms:algorithms).map(item=><option value={item} key={item}>{item.replaceAll('_',' ')}</option>)}</select></label><button className="button primary form-action" disabled={training||!features.length} onClick={train}>{training?'Training...':'Train and save model'}</button></section><section className="panel experiment-results"><div className="panel-header"><div><span className="section-kicker">Saved artifacts</span><h2>Model comparison</h2></div></div>{experiments.length?<div className="experiment-list">{experiments.map(item=><article key={item.experiment_id}><div><strong>{item.algorithm.replaceAll('_',' ')}</strong><span>{item.task} · {item.target} · {item.dataset_rows} rows</span></div><div>{Object.entries(item.metrics).filter(([,v])=>typeof v==='number').map(([key,value])=><span key={key}>{key} <b>{Number(value).toFixed(3)}</b></span>)}</div></article>)}</div>:<div className="empty-state"><BrainCircuit size={28}/><strong>No trained models</strong><span>Complete a valid experiment to create an artifact.</span></div>}</section></div>}
+      {tab==='clustering'&&<div className="ml-layout"><section className="panel experiment-form"><div className="panel-header"><div><span className="section-kicker">Unsupervised analysis</span><h2>Feature-based grouping</h2></div></div><p className="analysis-note">Clusters describe similar measurements. They are not drone identities or threat classes.</p><label className="field"><span>Features (select at least two)</span><div className="feature-picker">{numericFeatures.map(feature=><button key={feature} className={features.includes(feature)?'active':''} onClick={()=>toggleFeature(feature)}>{feature}</button>)}</div></label><label className="field"><span>Method</span><select value={clusterMethod} onChange={e=>setClusterMethod(e.target.value)}><option value="kmeans">K-means</option><option value="hierarchical">Hierarchical</option></select></label><label className="field"><span>Clusters <b>{clusters}</b></span><input type="range" min="2" max="8" value={clusters} onChange={e=>setClusters(Number(e.target.value))}/></label><button className="button primary form-action" onClick={runCluster}>Run clustering</button></section><section className="panel cluster-results"><div className="panel-header"><div><span className="section-kicker">PCA projection</span><h2>Cluster visualization</h2></div></div>{cluster?<><div className="scatter-plot">{cluster.points.map((point,index)=><i key={index} className={`cluster-${point.cluster%6}`} title={`Cluster ${point.cluster}`} style={{left:`${50+point.x*10}%`,top:`${50-point.y*10}%`}}/>)}</div><div className="cluster-stats">{cluster.statistics.map(item=><div key={item.cluster}><strong>Cluster {item.cluster+1}</strong><span>{item.count} records</span><small>{Object.entries(item.means).map(([k,v])=>`${k}: ${v.toFixed(2)}`).join(' · ')}</small></div>)}</div></>:<div className="empty-state"><Boxes size={28}/><strong>No clustering result</strong><span>Select features and run an experiment.</span></div>}</section></div>}
+      {tab==='advanced'&&<div className="advanced-grid"><article className="panel"><div className="panel-header"><div><span className="section-kicker">Dimensionality reduction</span><h2>Principal components</h2></div></div>{advanced?.pca?<div className="pca-result"><strong>PC1 {(advanced.pca.explained_variance[0]*100).toFixed(1)}%</strong><strong>PC2 {(advanced.pca.explained_variance[1]*100).toFixed(1)}%</strong><p>Explained variance from scaled complete numeric records.</p></div>:<div className="chart-empty">Insufficient complete data for PCA.</div>}</article><article className="panel"><div className="panel-header"><div><span className="section-kicker">Data quality</span><h2>Outlier analysis</h2></div></div><div className="outlier-list">{Object.entries(advanced?.outliers??{}).map(([name,value])=><div key={name}><span>{name}</span><strong>IQR {value.iqr}</strong><strong>Z-score {value.z_score}</strong></div>)}</div></article><article className="panel wide"><div className="panel-header"><div><span className="section-kicker">Assumption-aware inference</span><h2>Statistical tests</h2></div></div><div className="test-list">{advanced?.tests.map((test,index)=><div key={index}><strong>{test.name}</strong>{test.valid?<span>Statistic {test.statistic?.toFixed(3)} · p={test.p_value?.toFixed(4)}</span>:<span>{test.reason}</span>}</div>)}</div></article></div>}
+    </>}
+  </AppShell>;
 }

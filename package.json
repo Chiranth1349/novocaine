@@ -1,0 +1,13 @@
+{
+  "name": "novocaine-dev",
+  "version": "3.2.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently --kill-others --names frontend,backend --prefix-colors cyan,magenta \"npm:dev:frontend\" \"npm:dev:backend\"",
+    "dev:frontend": "npm --prefix Frontend/nova-ui run dev",
+    "dev:backend": ".\\venv\\Scripts\\python.exe Backend\\dev_server.py"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

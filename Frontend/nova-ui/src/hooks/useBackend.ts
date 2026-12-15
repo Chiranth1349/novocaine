@@ -1,31 +1,11 @@
 
-import { useState, useEffect, useRef } from 'react';
-import { io, Socket } from 'socket.io-client';
-import { api, BASE_URL } from '@/lib/api';
+import { useEffect, useRef, useState } from 'react';
+import { io, type Socket } from 'socket.io-client';
+import { api, BASE_URL, type DetectionResponse, type TelemetryResponse, type TrackedDetection } from '@/api';
 
-export interface Telemetry {
-  fps: number;
-  cpu_load: number;
-  gpu_usage: number;
-  ram_usage: number;
-  status: string;
-}
-
-export interface Detection {
-  label: string;
-  confidence: number;
-  x: number;
-  y: number;
-  z: number;
-  timestamp?: string;
-}
-
-export interface DetectionState {
-  confidence: number;
-  detections: Detection[];
-  model: string;
-  status: string;
-}
+export type Telemetry = TelemetryResponse;
+export type Detection = TrackedDetection;
+export type DetectionState = DetectionResponse;
 
 export interface BackendEvent {
   message: string;
@@ -38,17 +18,18 @@ export function useBackend() {
   const [detection, setDetection] = useState<DetectionState | null>(null);
   const [events, setEvents] = useState<BackendEvent[]>([]);
   const [connected, setConnected] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
-    const poll = () => api.getTelemetry().then(setTelemetry).catch(console.error);
+    const poll = () => api.getTelemetry().then((value) => { setTelemetry(value); setError(null); }).catch(() => setError('Backend unavailable'));
     poll();
     const id = setInterval(poll, 1000);
     return () => clearInterval(id);
   }, []);
 
   useEffect(() => {
-    const poll = () => api.getDetection().then(setDetection).catch(console.error);
+    const poll = () => api.getDetection().then(setDetection).catch(() => undefined);
     poll();
     const id = setInterval(poll, 500);
     return () => clearInterval(id);
@@ -64,5 +45,5 @@ export function useBackend() {
     return () => { socketRef.current?.disconnect(); };
   }, []);
 
-  return { telemetry, detection, events, connected };
+  return { telemetry, detection, events, connected, error };
 }

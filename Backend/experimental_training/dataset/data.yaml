@@ -1,0 +1,13 @@
+train: ../train/images
+val: ../valid/images
+test: ../test/images
+
+nc: 1
+names: ['drone']
+
+roboflow:
+  workspace: a-m-chiranth-s-workspace
+  project: drone-detection-nwz61-6mgkb
+  version: 3
+  license: CC BY 4.0
+  url: https://universe.roboflow.com/a-m-chiranth-s-workspace/drone-detection-nwz61-6mgkb/dataset/3
