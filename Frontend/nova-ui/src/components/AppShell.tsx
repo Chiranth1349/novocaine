@@ -3,9 +3,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useBackend } from '@/hooks/useBackend';
 import Sidebar from './Sidebar';
 
-interface AppShellProps { title: string; eyebrow: string; children: ReactNode; actions?: ReactNode; }
+interface AppShellProps { title: string; eyebrow: string; children: ReactNode; actions?: ReactNode; visualTheme?: 'purple'; }
 
-export default function AppShell({ title, eyebrow, children, actions }: AppShellProps) {
+export default function AppShell({ title, eyebrow, children, actions, visualTheme }: AppShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [time, setTime] = useState(new Date());
   const { connected, error } = useBackend();
@@ -16,8 +16,8 @@ export default function AppShell({ title, eyebrow, children, actions }: AppShell
     window.addEventListener('novocaine-theme-change', applyTheme);
     return () => window.removeEventListener('novocaine-theme-change', applyTheme);
   }, []);
-  return <div className="app-shell">
-    <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
+  return <div className={`app-shell${visualTheme === 'purple' ? ' page-theme-purple' : ''}`}>
+    <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} purple={visualTheme === 'purple'} />
     {menuOpen && <button className="sidebar-scrim" onClick={() => setMenuOpen(false)} aria-label="Close navigation" />}
     <div className="app-frame">
       <header className="topbar">

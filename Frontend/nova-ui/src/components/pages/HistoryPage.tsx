@@ -7,9 +7,7 @@ const available = (value: string) => value !== '' && Number.isFinite(Number(valu
 const centre = (item: HistoryRecord) => available(item.center_x_px) && available(item.center_y_px)
   ? `Centre X: ${item.center_x_px} px · Centre Y: ${item.center_y_px} px`
   : 'Centre coordinates: Unavailable';
-const box = (item: HistoryRecord) => available(item.bbox_x1_px) && available(item.bbox_y1_px) && available(item.bbox_x2_px) && available(item.bbox_y2_px)
-  ? `X1: ${item.bbox_x1_px} px · Y1: ${item.bbox_y1_px} px · X2: ${item.bbox_x2_px} px · Y2: ${item.bbox_y2_px} px`
-  : 'Bounding-box coordinates: Unavailable';
+const box = (item: HistoryRecord) => { const x1=item.x1_px || item.bbox_x1_px, y1=item.y1_px || item.bbox_y1_px, x2=item.x2_px || item.bbox_x2_px, y2=item.y2_px || item.bbox_y2_px; return available(x1) && available(y1) && available(x2) && available(y2) ? `X1: ${x1} px · Y1: ${y1} px · X2: ${x2} px · Y2: ${y2} px` : 'Bounding-box coordinates: Unavailable'; };
 
 export default function HistoryPage() {
   const [items, setItems] = useState<HistoryRecord[]>([]);

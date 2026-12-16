@@ -12,10 +12,10 @@ function Metric({ label, value, icon: Icon, tone = 'cyan' }: { label: string; va
 export default function HomePage() {
   const { telemetry, detection, events, error } = useBackend();
   const targets = detection?.detections ?? [];
-  return <AppShell title="Mission overview" eyebrow="Operations / Node 01">
+  return <AppShell title="Mission overview" eyebrow="Operations / Node 01" visualTheme="purple">
     {error && <div className="notice warning">Backend is offline. Start the Flask service on port 5000 to enable live telemetry.</div>}
     <section className="metric-grid">
-      <Metric label="Inference rate" value={`${telemetry?.fps ?? 0} FPS`} icon={Activity} />
+      <Metric label="NOVOCAINE v3.3 · Inference rate" value={`${telemetry?.fps ?? 0} FPS`} icon={Activity} />
       <Metric label="Active targets" value={String(targets.length).padStart(2, '0')} icon={Crosshair} tone="green" />
       <Metric label="CPU load" value={`${telemetry?.cpu_load ?? 0}%`} icon={Cpu} tone="violet" />
       <Metric label="Memory" value={`${telemetry?.ram_usage ?? 0}%`} icon={MemoryStick} tone="amber" />

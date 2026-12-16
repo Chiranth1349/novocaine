@@ -62,5 +62,19 @@ class DetectionStoreTests(unittest.TestCase):
         self.assertEqual(row["frame_width_px"], "640.0")
         self.assertEqual(row["coordinate_units"], "pixels")
 
+    def test_legacy_migration_preserves_unrecognized_columns_and_rows(self):
+        with self.path.open("w",newline="",encoding="utf-8") as handle:
+            writer=csv.DictWriter(handle,fieldnames=["timestamp","object_class","legacy_note"])
+            writer.writeheader()
+            writer.writerow({"timestamp":"2026-01-01T00:00:00Z","object_class":"drone","legacy_note":"retain me"})
+        store=DetectionStore(self.path,dedup_seconds=0)
+        store.enqueue({"label":"drone","confidence":75,"center_x_px":42},20)
+        store.close()
+        with self.path.open(newline="",encoding="utf-8") as handle:
+            rows=list(csv.DictReader(handle))
+        self.assertEqual(len(rows),2)
+        self.assertEqual(rows[0]["legacy_note"],"retain me")
+        self.assertEqual(rows[1]["center_x_px"],"42.0")
+
 
 if __name__ == "__main__": unittest.main()

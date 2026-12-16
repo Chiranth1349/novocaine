@@ -5,7 +5,7 @@ import { api, type HistoryRecord } from '@/api';
 
 const available = (value: string) => value !== '' && Number.isFinite(Number(value));
 const centre = (row: HistoryRecord) => available(row.center_x_px) && available(row.center_y_px) ? `X ${row.center_x_px} px, Y ${row.center_y_px} px` : 'Unavailable';
-const box = (row: HistoryRecord) => available(row.bbox_x1_px) && available(row.bbox_y1_px) && available(row.bbox_x2_px) && available(row.bbox_y2_px) ? `X1 ${row.bbox_x1_px} px, Y1 ${row.bbox_y1_px} px, X2 ${row.bbox_x2_px} px, Y2 ${row.bbox_y2_px} px` : 'Unavailable';
+const box = (row: HistoryRecord) => { const x1=row.x1_px || row.bbox_x1_px, y1=row.y1_px || row.bbox_y1_px, x2=row.x2_px || row.bbox_x2_px, y2=row.y2_px || row.bbox_y2_px; return available(x1) && available(y1) && available(x2) && available(y2) ? `X1 ${x1} px, Y1 ${y1} px, X2 ${x2} px, Y2 ${y2} px` : 'Unavailable'; };
 
 export default function TrackedDataPage() {
   const [rows, setRows] = useState<HistoryRecord[]>([]);
@@ -14,7 +14,7 @@ export default function TrackedDataPage() {
   useEffect(() => { api.getHistory(500).then(data => { setRows(data.records); setTotal(data.total); }).catch(() => setRows([])); }, []);
   const filtered = useMemo(() => rows.filter(row => row.object_class.toLowerCase().includes(query.toLowerCase())), [rows, query]);
   const exportCsv = () => {
-    const header: Array<keyof HistoryRecord> = ['timestamp','detection_id','object_class','confidence','tracking_id','center_x_px','center_y_px','bbox_x1_px','bbox_y1_px','bbox_x2_px','bbox_y2_px','frame_width_px','frame_height_px','coordinate_units','coordinate_origin','relative_inverse_depth','depth_reliability','fps','session_id'];
+    const header: Array<keyof HistoryRecord> = ['timestamp','detection_id','object_class','confidence','tracking_id','center_x_px','center_y_px','x1_px','y1_px','x2_px','y2_px','bbox_x1_px','bbox_y1_px','bbox_x2_px','bbox_y2_px','frame_width_px','frame_height_px','coordinate_units','coordinate_origin','relative_inverse_depth','depth_reliability','fps','session_id'];
     const body = [header.join(','), ...filtered.map(row => header.map(key => row[key] ?? '').join(','))].join('\n');
     const url = URL.createObjectURL(new Blob([body], { type: 'text/csv' }));
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'novocaine-detections.csv'; anchor.click(); URL.revokeObjectURL(url);
